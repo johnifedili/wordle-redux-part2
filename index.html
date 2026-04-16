@@ -1,0 +1,295 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wordle Redux Part 2 - JSX</title>
+
+    <!-- React + ReactDOM + Babel so JSX can run directly in one HTML file -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        /* Reset default browser spacing */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* Page styling */
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background: #121213;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Main app container */
+        .app {
+            text-align: center;
+        }
+
+        /* Title styling */
+        h1 {
+            font-size: 2rem;
+            letter-spacing: 0.2em;
+            margin-bottom: 24px;
+        }
+
+        /* Board layout */
+        .board {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-bottom: 30px;
+            align-items: center;
+        }
+
+        /* Each row in the board */
+        .row {
+            display: flex;
+            gap: 5px;
+        }
+
+        /* Individual board tile */
+        .tile {
+            width: 58px;
+            height: 58px;
+            border: 2px solid #3a3a3c;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        /* Tile states */
+        .tile.correct {
+            background: #538d4e;
+            border-color: #538d4e;
+        }
+
+        .tile.present {
+            background: #b59f3b;
+            border-color: #b59f3b;
+        }
+
+        .tile.absent {
+            background: #3a3a3c;
+            border-color: #3a3a3c;
+        }
+
+        .tile.empty {
+            border-color: #3a3a3c;
+        }
+
+        /* Keyboard area */
+        .keyboard {
+            margin-top: 10px;
+        }
+
+        /* Each row in the on-screen keyboard */
+        .kb-row {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            margin-bottom: 5px;
+        }
+
+        /* Individual keyboard key */
+        .key {
+            min-width: 36px;
+            height: 50px;
+            border-radius: 4px;
+            border: none;
+            font-size: 0.85rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #818384;
+            color: #fff;
+        }
+
+        /* Keyboard key states */
+        .key.correct {
+            background: #538d4e;
+        }
+
+        .key.present {
+            background: #b59f3b;
+        }
+
+        .key.absent {
+            background: #3a3a3c;
+        }
+    </style>
+</head>
+<body>
+    <!-- React will render the full app inside this root div -->
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // React JSX implementation of the Wordle board and keyboard
+        // Uses component-based structure:
+        // App → Board → Row → Tile
+        // App → Keyboard → Key
+        // The guesses and answer are hardcoded to match the assignment instructions.
+
+        // Hardcoded assignment values
+        const ANSWER = "moody";
+        const GUESSES = ["might", "flood", "stray"];
+        const TOTAL_ROWS = 6;
+        const WORD_LENGTH = 5;
+
+        // Keyboard layout displayed on screen
+        const KB_LAYOUT = [
+            ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+            ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+            ["z", "x", "c", "v", "b", "n", "m"]
+        ];
+
+        // Evaluates one guess against the answer
+        // Returns an array of statuses: correct, present, or absent
+        function evaluateGuess(guess, answer) {
+            const result = Array(WORD_LENGTH).fill("absent");
+            const answerArr = [...answer];
+            const guessArr = [...guess];
+            const used = Array(WORD_LENGTH).fill(false);
+
+            // Pass 1: mark letters in the correct position
+            guessArr.forEach((ch, i) => {
+                if (ch === answerArr[i]) {
+                    result[i] = "correct";
+                    used[i] = true;
+                }
+            });
+
+            // Pass 2: mark letters that are in the word but in the wrong position
+            guessArr.forEach((ch, i) => {
+                if (result[i] === "correct") return;
+
+                const idx = answerArr.findIndex((a, j) => a === ch && !used[j]);
+                if (idx !== -1) {
+                    result[i] = "present";
+                    used[idx] = true;
+                }
+            });
+
+            return result;
+        }
+
+        // Builds keyboard coloring based on all hardcoded guesses
+        // If a letter appears more than once, the highest-priority color is kept
+        function getLetterStatuses(guesses, answer) {
+            const map = {};
+            const priority = {
+                correct: 3,
+                present: 2,
+                absent: 1
+            };
+
+            guesses.forEach(guess => {
+                const statuses = evaluateGuess(guess, answer);
+
+                [...guess].forEach((ch, i) => {
+                    if (!map[ch] || priority[statuses[i]] > priority[map[ch]]) {
+                        map[ch] = statuses[i];
+                    }
+                });
+            });
+
+            return map;
+        }
+
+        // Renders a single square tile on the Wordle board
+        function Tile({ letter, status }) {
+            const cls = `tile ${status || "empty"}`;
+            return <div className={cls}>{letter || ""}</div>;
+        }
+
+        // Renders a single row of 5 tiles
+        function Row({ letters, statuses }) {
+            return (
+                <div className="row">
+                    {Array.from({ length: WORD_LENGTH }, (_, i) => (
+                        <Tile
+                            key={i}
+                            letter={letters[i] || ""}
+                            status={statuses ? statuses[i] : null}
+                        />
+                    ))}
+                </div>
+            );
+        }
+
+        // Renders the full 6-row Wordle board
+        // First 3 rows show hardcoded guesses, last 3 rows are empty
+        function Board({ guesses, answer }) {
+            return (
+                <div className="board">
+                    {Array.from({ length: TOTAL_ROWS }, (_, i) => {
+                        if (i < guesses.length) {
+                            const guess = guesses[i];
+                            const statuses = evaluateGuess(guess, answer);
+                            return <Row key={i} letters={[...guess]} statuses={statuses} />;
+                        }
+
+                        return <Row key={i} letters={[]} statuses={null} />;
+                    })}
+                </div>
+            );
+        }
+
+        // Renders a single keyboard key
+        function Key({ letter, status }) {
+            const cls = `key ${status || ""}`;
+            return <div className={cls}>{letter}</div>;
+        }
+
+        // Renders the on-screen keyboard with colors based on guess results
+        function Keyboard({ guesses, answer }) {
+            const letterStatuses = getLetterStatuses(guesses, answer);
+
+            return (
+                <div className="keyboard">
+                    {KB_LAYOUT.map((row, ri) => (
+                        <div className="kb-row" key={ri}>
+                            {row.map(letter => (
+                                <Key
+                                    key={letter}
+                                    letter={letter}
+                                    status={letterStatuses[letter] || null}
+                                />
+                            ))}
+                        </div>
+                    ))}
+                </div>
+            );
+        }
+
+        // Main application component
+        function App() {
+            return (
+                <div className="app">
+                    <h1>Wordle Redux</h1>
+                    <Board guesses={GUESSES} answer={ANSWER} />
+                    <Keyboard guesses={GUESSES} answer={ANSWER} />
+                </div>
+            );
+        }
+
+        // Render the React app into the page
+        const root = ReactDOM.createRoot(document.getElementById("root"));
+        root.render(<App />);
+    </script>
+</body>
+</html>
